@@ -118,10 +118,14 @@ input[type=checkbox]{width:calc(var(--fs) * .9);height:calc(var(--fs) * .9);acce
 .kv dd{margin:0;text-align:right;white-space:nowrap}
 .kv dd.full,.kv dd.bar{grid-column:1/-1;text-align:right}
 .kv dd.full{white-space:normal}
+.kv .sav label{display:inline-flex;gap:8px;align-items:center;color:var(--k1);white-space:nowrap}
+.kv .sav input{width:7em;padding:0 6px}
 .kv .tot{color:var(--k1)}
 .kv dd.tot{color:var(--k0)}
 .kv .sep{grid-column:1/-1;border-top:2px solid var(--k0);margin:6px 0}
-.w-red .kv .tot{color:var(--k1)}
+.w-red .kv .sav label{display:inline-flex;gap:8px;align-items:center;color:var(--k1);white-space:nowrap}
+.kv .sav input{width:7em;padding:0 6px}
+.kv .tot{color:var(--k1)}
 .kv dd.tot{color:var(--k0)}
 .kv .sep{border-color:var(--kF)}
 .kv .bar{white-space:nowrap;overflow:hidden;color:var(--k1)}
@@ -400,7 +404,7 @@ const SEED = {"app": "budget", "version": 1, "savedAt": null, "settings": {"reka
 <script>
 "use strict";
 /* ================= config ================= */
-const APP_VERSION = "2.0 lite · 2026.11.18. 15:13";   // a build.py írja be a build idejét
+const APP_VERSION = "2.0 lite · 2026.11.27. 11:26";   // a build.py írja be a build idejét
 const CLIENT_ID_DEFAULT = "9dc570fe-f641-46ed-93be-5414be4ae0c9";            // Microsoft app (client) ID – a Beállításokban is megadható
 const GRAPH_SCOPES = ["Files.ReadWrite"];
 const FILE = "budget.json";
@@ -965,6 +969,9 @@ function assetTotals(){
     const amt = id === "rev" && cur === "HUF" ? (revolutNow() ?? +a.bal.HUF ?? 0) : (+a.bal[cur] || 0);
     const v = (amt || 0) * fx(cur); t[id] = (t[id] || 0) + v; t[cur] += v;
   }
+  /* Revolut forint-megtakarítás (széf): a keretbe nem számít, a vagyonba igen */
+  t.revSav = +((A.accounts.rev || {}).bal || {}).HUFsav || 0;
+  if (t.revSav) { t.rev = (t.rev || 0) + t.revSav; t.HUF += t.revSav; }
   t.stockUsd = 0; t.cryptoUsd = 0;
   for (const s of Object.values(A.stocks)) t.stockUsd += (+s.qty || 0) * stockPrice(s);
   for (const c of Object.values(A.crypto)) t.cryptoUsd += (+c.qty || 0) * cryptoPrice(c);
@@ -1350,6 +1357,7 @@ function renderMonth(){
     <dl class="kv">
       <dt>Raiffeisen</dt><dd>${ftn(t.raif)}</dd>
       <dt>Revolut</dt><dd>${ftn(t.rev)}</dd>
+      <dd class="full sav"><label>ebből megtakarítás <input class="inp num" inputmode="numeric" data-f="acct|rev|HUFsav" value="${(D().assets.accounts.rev || { bal: {} }).bal.HUFsav ?? ""}" placeholder="0" aria-label="Revolut forint-megtakarítás"></label></dd>
       ${t.stock ? `<dt>Részvény</dt><dd>${ftn(t.stock)}</dd>` : ""}
       ${t.crypto ? `<dt>Kripto</dt><dd>${ftn(t.crypto)}</dd>` : ""}
       <div class="sep"></div>
@@ -1880,7 +1888,8 @@ function renderAssets(){
   for (const [id, a] of Object.entries(A.accounts)) {
     h += `<div class="card acct"><div class="hd"><h2>${esc(a.name)}</h2></div><div class="bd"><div class="lines">`;
     for (const cur of ["HUF","EUR","USD"]) {
-      if (id === "rev" && cur === "HUF") { h += `<span class="cur">HUF</span><span class="num" style="text-align:right;padding-right:11px">${fmt(t.revHuf, { noUnit: true })}</span><span class="eq">a főlapról</span>`; continue; }
+      if (id === "rev" && cur === "HUF") { h += `<span class="cur">HUF</span><span class="num" style="text-align:right;padding-right:11px">${fmt(t.revHuf, { noUnit: true })}</span><span class="eq">főszámla, a főlapról</span>
+        <span class="cur">HUF</span><input class="inp num" inputmode="numeric" data-f="acct|rev|HUFsav" value="${a.bal.HUFsav ?? ""}" placeholder="0" aria-label="Revolut forint-megtakarítás"><span class="eq">megtakarítás (széf)</span>`; continue; }
       h += `<span class="cur">${cur}</span><input class="inp num" inputmode="decimal" data-f="acct|${id}|${cur}" value="${a.bal[cur] ?? ""}" placeholder="0" aria-label="${esc(a.name)} ${cur}"><span class="eq num">${cur === "HUF" ? "" : fmt((+a.bal[cur] || 0) * fx(cur))}</span>`;
     }
     h += `</div><div class="sum"><span>Összesen</span><span class="num">${fmt(t[id])}</span></div></div></div>`;
